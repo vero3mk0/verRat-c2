@@ -25,7 +25,6 @@ jobs:
 
       - name: Set up Android SDK packages
         run: |
-          # Use the SDK already on the runner — no second install needed
           SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
           echo "Using SDK at: $SDK"
           yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
@@ -33,7 +32,6 @@ jobs:
             "platform-tools" \
             "platforms;android-34" \
             "build-tools;34.0.0"
-          # Expose a single consistent variable to every subsequent step
           echo "ANDROID_HOME=$SDK" >> $GITHUB_ENV
           echo "ANDROID_SDK_ROOT=$SDK" >> $GITHUB_ENV
           echo "$SDK/build-tools/34.0.0" >> $GITHUB_PATH
@@ -49,7 +47,7 @@ jobs:
 
       - name: Build release APK
         working-directory: client
-        run: ./gradlew assembleRelease --no-daemon
+        run: ./gradlew assembleRelease --no-daemon --stacktrace
 
       - name: Sign APK
         run: |

@@ -1,0 +1,2 @@
+rootProject.name = 'verRat'
+include ':app'

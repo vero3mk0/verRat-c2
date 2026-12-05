@@ -24,7 +24,9 @@ jobs:
           distribution: 'temurin'
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-34 build-tools;34.0.0'
 
       - name: Inject C2 URL into SocketClient
         run: |
@@ -34,7 +36,6 @@ jobs:
 
       - name: Grant Gradle execute permission
         run: chmod +x client/gradlew
-        working-directory: .
 
       - name: Build release APK
         run: ./gradlew assembleRelease
@@ -51,7 +52,8 @@ jobs:
             -storepass verrat123 \
             -keypass verrat123 \
             -dname "CN=verRat, OU=Dev, O=Dev, L=US, S=US, C=US" 2>/dev/null
-          $ANDROID_HOME/build-tools/34.0.0/apksigner sign \
+          BT=$(ls -d $ANDROID_HOME/build-tools/*/ | sort -V | tail -1)
+          "${BT}apksigner" sign \
             --ks verrat.keystore \
             --ks-key-alias verrat \
             --ks-pass pass:verrat123 \

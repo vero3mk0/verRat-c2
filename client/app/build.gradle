@@ -28,8 +28,14 @@ android {
         targetCompatibility JavaVersion.VERSION_11
     }
 
-    // Allow clear-text HTTP to C2 (configure network_security_config for production)
-    useLibrary 'org.apache.http.legacy'
+    // useLibrary 'org.apache.http.legacy' removed — not supported in AGP 8.x
+    // All HTTP is handled by OkHttp via Socket.IO dependency
+
+    packaging {
+        resources {
+            excludes += ['META-INF/LICENSE*', 'META-INF/NOTICE*']
+        }
+    }
 }
 
 dependencies {

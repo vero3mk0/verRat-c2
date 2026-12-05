@@ -24,12 +24,24 @@ jobs:
           distribution: 'temurin'
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-        with:
-          packages: |
-            platform-tools
-            platforms;android-34
-            build-tools;34.0.0
+        run: |
+          # Install command-line tools
+          mkdir -p $HOME/android-sdk/cmdline-tools
+          cd $HOME/android-sdk/cmdline-tools
+          wget -q https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -O cmdline-tools.zip
+          unzip -q cmdline-tools.zip
+          mv cmdline-tools latest
+          echo "ANDROID_HOME=$HOME/android-sdk" >> $GITHUB_ENV
+          echo "$HOME/android-sdk/cmdline-tools/latest/bin" >> $GITHUB_PATH
+          echo "$HOME/android-sdk/platform-tools" >> $GITHUB_PATH
+
+      - name: Accept licenses and install SDK packages
+        run: |
+          yes | $HOME/android-sdk/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null 2>&1 || true
+          $HOME/android-sdk/cmdline-tools/latest/bin/sdkmanager \
+            "platform-tools" \
+            "platforms;android-34" \
+            "build-tools;34.0.0"
 
       - name: Inject C2 URL into SocketClient
         run: |
@@ -41,10 +53,12 @@ jobs:
         run: chmod +x client/gradlew
 
       - name: Build release APK
-        run: ./gradlew assembleRelease --no-daemon
         working-directory: client
+        run: ./gradlew assembleRelease --no-daemon
+        env:
+          ANDROID_HOME: ${{ env.ANDROID_HOME }}
 
-      - name: Sign APK (debug keystore)
+      - name: Sign APK
         run: |
           keytool -genkeypair -v \
             -keystore verrat.keystore \
@@ -56,8 +70,9 @@ jobs:
             -keypass verrat123 \
             -dname "CN=verRat, OU=Dev, O=Dev, L=US, S=US, C=US" \
             -noprompt 2>/dev/null || true
-          BT=$(ls -d $ANDROID_HOME/build-tools/*/ | sort -V | tail -1)
-          "${BT}apksigner" sign \
+
+          APKSIGNER="$ANDROID_HOME/build-tools/34.0.0/apksigner"
+          "${APKSIGNER}" sign \
             --ks verrat.keystore \
             --ks-key-alias verrat \
             --ks-pass pass:verrat123 \

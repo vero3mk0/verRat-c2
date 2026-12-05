@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Allows cleartext HTTP traffic to the C2 server.
+    Required for targetSdk >= 28 when usesCleartextTraffic alone is insufficient.
+    Replace with HTTPS + cert pinning for operational hardening.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

@@ -29,7 +29,8 @@ public class CameraModule {
     private ImageReader       imageReader;
     private HandlerThread     bgThread;
     private Handler           bgHandler;
-    private AtomicBoolean     streaming = new AtomicBoolean(false);
+    private final AtomicBoolean streaming  = new AtomicBoolean(false);
+    private final AtomicBoolean threadRunning = new AtomicBoolean(false);
     private MediaRecorder     recorder;
 
     public CameraModule(Context ctx) { this.ctx = ctx; }
@@ -69,14 +70,16 @@ public class CameraModule {
                         cam.createCaptureSession(
                             Arrays.asList(imageReader.getSurface()),
                             new CameraCaptureSession.StateCallback() {
-                                @Override public void onConfigured(@NonNull CameraCaptureSession s) {
+                                @Override public void onConfigured(
+                                        @NonNull CameraCaptureSession s) {
                                     try {
                                         s.capture(req.build(), null, bgHandler);
                                     } catch (Exception e) {
                                         Log.e(TAG, "capture: " + e.getMessage());
                                     }
                                 }
-                                @Override public void onConfigureFailed(@NonNull CameraCaptureSession s) {}
+                                @Override public void onConfigureFailed(
+                                        @NonNull CameraCaptureSession s) {}
                             }, bgHandler);
                     } catch (Exception e) {
                         Log.e(TAG, "onOpened: " + e.getMessage());
@@ -123,14 +126,16 @@ public class CameraModule {
                         cam.createCaptureSession(
                             Arrays.asList(imageReader.getSurface()),
                             new CameraCaptureSession.StateCallback() {
-                                @Override public void onConfigured(@NonNull CameraCaptureSession s) {
+                                @Override public void onConfigured(
+                                        @NonNull CameraCaptureSession s) {
                                     try {
                                         s.setRepeatingRequest(req.build(), null, bgHandler);
                                     } catch (Exception e) {
                                         Log.e(TAG, "setRepeating: " + e.getMessage());
                                     }
                                 }
-                                @Override public void onConfigureFailed(@NonNull CameraCaptureSession s) {}
+                                @Override public void onConfigureFailed(
+                                        @NonNull CameraCaptureSession s) {}
                             }, bgHandler);
                     } catch (Exception e) {
                         Log.e(TAG, "stream onOpened: " + e.getMessage());
@@ -166,9 +171,17 @@ public class CameraModule {
                 Thread.sleep(durationSec * 1000L);
                 recorder.stop();
                 recorder.release();
+                recorder = null;
 
                 byte[] data = new byte[(int) out.length()];
-                try (FileInputStream fis = new FileInputStream(out)) { fis.read(data); }
+                try (FileInputStream fis = new FileInputStream(out)) {
+                    int offset = 0;
+                    int read;
+                    while (offset < data.length &&
+                           (read = fis.read(data, offset, data.length - offset)) != -1) {
+                        offset += read;
+                    }
+                }
                 String b64 = Base64.encodeToString(data, Base64.NO_WRAP);
                 JSONObject payload = new JSONObject();
                 payload.put("name", out.getName());
@@ -182,7 +195,8 @@ public class CameraModule {
         }).start();
     }
 
-    private String findCamera(CameraManager mgr, String facing) throws CameraAccessException {
+    private String findCamera(CameraManager mgr, String facing)
+            throws CameraAccessException {
         int targetFacing = "front".equals(facing)
             ? CameraCharacteristics.LENS_FACING_FRONT
             : CameraCharacteristics.LENS_FACING_BACK;
@@ -191,21 +205,31 @@ public class CameraModule {
             Integer f = chars.get(CameraCharacteristics.LENS_FACING);
             if (f != null && f == targetFacing) return id;
         }
+        // fallback to first available camera
         return mgr.getCameraIdList().length > 0 ? mgr.getCameraIdList()[0] : null;
     }
 
+    /**
+     * Start background handler thread only if not already running.
+     * Guards against double-start when capturePhoto and startStream
+     * are called in quick succession.
+     */
     private void startBackgroundThread() {
-        bgThread = new HandlerThread("CameraBackground");
-        bgThread.start();
-        bgHandler = new Handler(bgThread.getLooper());
+        if (threadRunning.compareAndSet(false, true)) {
+            bgThread = new HandlerThread("CameraBackground");
+            bgThread.start();
+            bgHandler = new Handler(bgThread.getLooper());
+        }
     }
 
     private void stopBackgroundThread() {
-        if (bgThread != null) {
-            bgThread.quitSafely();
-            try { bgThread.join(); } catch (InterruptedException ignored) {}
-            bgThread  = null;
-            bgHandler = null;
+        if (threadRunning.compareAndSet(true, false)) {
+            if (bgThread != null) {
+                bgThread.quitSafely();
+                try { bgThread.join(); } catch (InterruptedException ignored) {}
+                bgThread  = null;
+                bgHandler = null;
+            }
         }
     }
 }

@@ -2,13 +2,10 @@ package com.verrat.client.utils;
 
 import android.content.Context;
 import android.content.IntentFilter;
-import android.intent.Intent;
-import android.os.BatteryManager;
-import android.os.Build;
+import android.content.Intent;
+import android.os.*;
 import android.provider.Settings;
-
 import com.verrat.client.modules.RootChecker;
-
 import org.json.JSONObject;
 
 public class DeviceInfo {
@@ -20,12 +17,11 @@ public class DeviceInfo {
         o.put("android_id",   Settings.Secure.getString(
             ctx.getContentResolver(), Settings.Secure.ANDROID_ID));
         o.put("is_rooted",    RootChecker.isRooted());
-        // battery
-        IntentFilter ifilter = new IntentFilter(Intent.ACTION_BATTERY_CHANGED);
-        Intent bi = ctx.registerReceiver(null, ifilter);
-        int level = bi != null ? bi.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) : 0;
-        int scale = bi != null ? bi.getIntExtra(BatteryManager.EXTRA_SCALE, 100) : 100;
-        o.put("battery", (int)(level * 100f / scale));
+        IntentFilter f = new IntentFilter(Intent.ACTION_BATTERY_CHANGED);
+        Intent bi = ctx.registerReceiver(null, f);
+        int lvl   = bi != null ? bi.getIntExtra(BatteryManager.EXTRA_LEVEL, 0)  : 0;
+        int sc    = bi != null ? bi.getIntExtra(BatteryManager.EXTRA_SCALE, 100): 100;
+        o.put("battery", (int)(lvl * 100f / sc));
         return o;
     }
 }

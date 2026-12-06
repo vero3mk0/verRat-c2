@@ -1,25 +1,21 @@
 package com.verrat.client.panel;
 
 import android.content.Context;
-import android.hardware.Sensor;
-import android.hardware.SensorEvent;
-import android.hardware.SensorEventListener;
-import android.hardware.SensorManager;
+import android.hardware.*;
 
 /**
- * Detects 3 rapid shakes and launches the hidden control panel.
- * Registered inside RatService so it works even when app is hidden.
+ * Detects 3 rapid shakes → opens hidden operator panel.
+ * Registered inside RatService (runs even when app icon is hidden).
  */
 public class ShakeTrigger implements SensorEventListener {
-
-    private static final float SHAKE_THRESHOLD    = 18f;
-    private static final long  SHAKE_TIME_MS      = 500;
-    private static final int   SHAKES_REQUIRED    = 3;
+    private static final float THRESHOLD   = 18f;
+    private static final long  WINDOW_MS   = 600;
+    private static final int   COUNT_NEED  = 3;
 
     private final SensorManager sm;
     private final Context       ctx;
-    private long  lastShakeTime  = 0;
-    private int   shakeCount     = 0;
+    private long lastTime  = 0;
+    private int  cnt       = 0;
 
     public ShakeTrigger(Context ctx) {
         this.ctx = ctx;
@@ -27,35 +23,26 @@ public class ShakeTrigger implements SensorEventListener {
     }
 
     public void register() {
-        Sensor acc = sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
-        if (acc != null) sm.registerListener(this, acc, SensorManager.SENSOR_DELAY_UI);
+        Sensor a = sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
+        if (a != null) sm.registerListener(this, a, SensorManager.SENSOR_DELAY_UI);
     }
 
-    public void unregister() {
-        sm.unregisterListener(this);
-    }
+    public void unregister() { sm.unregisterListener(this); }
 
     @Override
     public void onSensorChanged(SensorEvent e) {
-        float x = e.values[0];
-        float y = e.values[1];
-        float z = e.values[2];
-        double acc = Math.sqrt(x * x + y * y + z * z) - SensorManager.GRAVITY_EARTH;
-        if (acc > SHAKE_THRESHOLD) {
+        float x = e.values[0], y = e.values[1], z = e.values[2];
+        double force = Math.sqrt(x*x + y*y + z*z) - SensorManager.GRAVITY_EARTH;
+        if (force > THRESHOLD) {
             long now = System.currentTimeMillis();
-            if (now - lastShakeTime < SHAKE_TIME_MS) {
-                shakeCount++;
-                if (shakeCount >= SHAKES_REQUIRED) {
-                    shakeCount = 0;
-                    PanelActivity.launch(ctx);
-                }
+            if (now - lastTime < WINDOW_MS) {
+                if (++cnt >= COUNT_NEED) { cnt = 0; PanelActivity.launch(ctx); }
             } else {
-                shakeCount = 1;
+                cnt = 1;
             }
-            lastShakeTime = now;
+            lastTime = now;
         }
     }
 
-    @Override
-    public void onAccuracyChanged(Sensor s, int a) {}
+    @Override public void onAccuracyChanged(Sensor s, int a) {}
 }

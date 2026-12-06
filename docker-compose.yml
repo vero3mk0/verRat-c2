@@ -1,0 +1,20 @@
+version: '3.9'
+services:
+  verrat_c2:
+    build: ./server
+    container_name: verrat_c2
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    volumes:
+      - verrat_data:/app/data
+      - verrat_uploads:/app/uploads
+      - verrat_phishing:/app/phishing
+    environment:
+      - SECRET_KEY=change_me_in_production_32chars!!
+      - TELEGRAM_BOT_TOKEN=
+      - TELEGRAM_CHAT_ID=
+volumes:
+  verrat_data:
+  verrat_uploads:
+  verrat_phishing:

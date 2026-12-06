@@ -1,129 +1,121 @@
-# verRat — Android Remote Administration Tool
+<div align="center">
 
-Private. Full-featured Android RAT with professional C2 panel.
+# verRat C2 — منصة التحكم عن بُعد
+
+**أداة إدارة عن بُعد احترافية | Python FastAPI + Android**
+
+</div>
 
 ---
 
-## Project Structure
+## ✨ المميزات الكاملة
 
+### لوحة التحكم (Web Panel)
+| الميزة | التفاصيل |
+|---|---|
+| واجهة Matrix | خلفية هاكر + لوجو حمراء |
+| JWT Auth | Admin / Operator / Viewer |
+| خريطة عالمية | Leaflet + CartoDB Dark Matter |
+| OTP Detection | Regex تلقائي + إشعار تليجرام |
+| Phishing Builder | 5 قوالب جاهزة (واتساب، بنك، هدية، ...) |
+| LAN/ADB Scanner | مسح CIDR + Auto-Install |
+| Keylogger viewer | مصنف بالتطبيق + الوقت |
+| File Manager | تصفح + تحميل حتى 20MB |
+| Camera / Screen | بث مباشر base64 JPEG |
+
+### تطبيق الأندرويد
+| الميزة | التفاصيل |
+|---|---|
+| SMS / Contacts / Calls | سحب كامل |
+| GPS Location | تحديث فوري |
+| Keylogger | Accessibility Service + اسم التطبيق |
+| Notification Listener | اعتراض OTP تلقائي |
+| Camera / Mic | Camera2 API + MediaRecorder |
+| Screen Stream | MediaProjection |
+| Root Detection | 3 طبقات فحص |
+| Device Admin | يمنع الحذف السهل |
+| 3-Layer Persistence | BootReceiver + WorkManager + START_STICKY |
+| Hidden Icon | يخفي نفسه من القائمة |
+
+---
+
+## 🚀 البدء السريع
+
+### 1. تشغيل السيرفر
+```bash
+# عدّل SECRET_KEY في docker-compose.yml
+docker-compose up -d
+```
+الواجهة: `http://YOUR_IP:8000`
+
+**بيانات الدخول الافتراضية:**
+| المستخدم | كلمة المرور | الصلاحية |
+|---|---|---|
+| admin | verrat2024 | مدير كامل |
+| operator | op2024 | مشغّل |
+| viewer | view2024 | مشاهدة فقط |
+
+### 2. بناء الـ APK
+```bash
+# GitHub Actions — اضغط Run workflow وأدخل IP السيرفر
+# أو يدوياً:
+cd client && ./gradlew assembleRelease
+```
+
+### 3. إعداد تليجرام (اختياري)
+```bash
+# في docker-compose.yml:
+environment:
+  - TELEGRAM_BOT_TOKEN=your_bot_token
+  - TELEGRAM_CHAT_ID=your_chat_id
+```
+
+---
+
+## 📐 هيكل المشروع
 ```
 verRat-c2/
-├── server/              # Python Flask + Socket.IO C2 server
-│   ├── app.py           # Main server
-│   ├── requirements.txt
-│   └── templates/       # Dark-themed web UI
-├── client/              # Android APK (Java, minSdk 21)
-│   └── app/src/main/
-│       ├── AndroidManifest.xml
-│       └── java/com/verrat/client/
-│           ├── service/      # RatService, BootReceiver
-│           ├── modules/      # All data collection modules
-│           └── utils/        # SocketClient, DeviceInfo
-├── builder/             # Local APK builder script
-└── .github/workflows/   # GitHub Actions APK build
+├── server/
+│   ├── app.py              # FastAPI main — WebSocket C2 + REST
+│   ├── auth.py             # JWT authentication
+│   ├── database.py         # SQLAlchemy models + SQLite
+│   ├── phishing.py         # 5 phishing templates
+│   ├── telegram_bot.py     # Telegram notifications
+│   ├── templates/
+│   │   ├── login.html      # Matrix rain + RTL
+│   │   └── dashboard.html  # Full Arabic dashboard
+│   └── Dockerfile
+├── client/
+│   └── app/src/main/java/com/verrat/client/
+│       ├── MainActivity.java          # Perms + Device Admin
+│       ├── modules/
+│       │   ├── CameraModule.java      # Camera2 API
+│       │   ├── DeviceAdminReceiver.java
+│       │   ├── KeyloggerService.java  # AccessibilityService
+│       │   ├── NotificationListenerService.java
+│       │   ├── ScreenStreamModule.java # MediaProjection
+│       │   └── WorkerPersist.java     # WorkManager
+│       ├── service/RatService.java
+│       └── utils/SocketClient.java
+├── docker-compose.yml
+└── .github/workflows/build.yml
 ```
 
 ---
 
-## Features
+## ⚡ الأوامر المتاحة
 
-| Category | Features |
+| الأمر | الوصف |
 |---|---|
-| **Data** | SMS, Contacts, Call logs, Installed apps |
-| **Phone** | SIM info, carrier, IMEI (rooted), phone number, multi-SIM |
-| **Location** | GPS/Network last-known, history log |
-| **Camera** | Photo capture (front/back), live MJPEG stream |
-| **Audio** | Microphone recording (configurable duration) |
-| **Files** | Remote file browser, file pull (up to 20 MB) |
-| **Keylogger** | Accessibility-based text capture per-app |
-| **Notifications** | All app notifications intercepted |
-| **Nearby** | Bluetooth device scan + Wi-Fi scan with exploitability rating |
-| **Control** | Send SMS, make calls, vibrate |
-| **Persistence** | Boot receiver, START_STICKY service, wake lock |
-
----
-
-## Quick Start — Server
-
-```bash
-cd server
-pip install -r requirements.txt
-
-# Optional env vars
-export ADMIN_USER=admin
-export ADMIN_PASS=yourpassword
-export PORT=5000
-
-python app.py
-```
-
-Open `http://YOUR_SERVER:5000/login` in your browser.
-
----
-
-## Build APK — Local
-
-**Requirements:** JDK 17, Android SDK, `ANDROID_HOME` set.
-
-```bash
-python3 builder/build.py --c2 http://YOUR_SERVER_IP:5000
-# Output: verrat-signed.apk
-```
-
----
-
-## Build APK — GitHub Actions
-
-1. Push to `main` or run **Actions → Build verRat APK → Run workflow**
-2. Enter your C2 URL when prompted
-3. Download `verrat-apk` from the workflow artifacts
-
----
-
-## Nearby Device Exploitability Ratings
-
-| Rating | Criteria |
-|---|---|
-| **easy** | Open Wi-Fi, WEP encryption, or Bluetooth RSSI ≥ −60 dBm |
-| **medium** | WPS enabled + strong signal, or known vulnerable router brand |
-| **hard** | WPA2/3, weak signal |
-
----
-
-## Permissions Required on Device
-
-SMS, Contacts, Call Log, Camera, Microphone, Location (fine + background),
-Storage, Bluetooth, Boot receiver, Notification Listener, Accessibility Service.
-
----
-
-## C2 Commands Reference
-
-| Command | Description |
-|---|---|
-| `get_sms` | Collect all SMS messages |
-| `get_contacts` | Collect contacts |
-| `get_calls` | Collect call logs |
-| `get_location` | Get last-known GPS/Network location |
-| `scan_nearby` | Bluetooth + Wi-Fi scan with exploitability |
-| `camera` | Capture photo `{facing: front\|back}` |
-| `start_camera_stream` | Start live camera stream |
-| `stop_stream` | Stop camera stream |
-| `record_mic` | Record mic `{duration: seconds}` |
-| `list_files` | List directory `{path: /sdcard}` |
-| `pull_file` | Download file `{path: /sdcard/file.txt}` |
-| `get_apps` | List installed applications |
-| `get_phone_data` | SIM info, carrier, number |
-| `send_sms` | Send SMS `{number, text}` |
-| `call` | Make phone call `{number}` |
-| `vibrate` | Vibrate device |
-
----
-
-## Notes
-
-- Change `C2_URL` in `SocketClient.java` or use the builder/CI to inject it automatically.
-- For background location on Android 10+, the `ACCESS_BACKGROUND_LOCATION` permission
-  must be granted separately by the user.
-- Screen capture requires a `MediaProjection` token obtained from a visible activity
-  (plan a launcher activity that requests it on first run).
+| `get_sms` | SMS |
+| `get_contacts` | جهات الاتصال |
+| `get_calls` | سجل المكالمات |
+| `get_location` | GPS |
+| `camera_start/stop` | بث الكاميرا |
+| `screen_start` | بث الشاشة |
+| `mic_start` | تسجيل الميك |
+| `list_files` | قائمة الملفات |
+| `pull_file` | تحميل ملف |
+| `send_sms` | إرسال SMS |
+| `vibrate` | اهتزاز |
+| `ping` | Keepalive |

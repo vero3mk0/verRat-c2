@@ -1,36 +1,39 @@
 import os
 import datetime
-from passlib.context import CryptContext
-from jose import JWTError, jwt
-from fastapi import Depends, HTTPException, status, Cookie
-from fastapi.security import OAuth2PasswordBearer
 from typing import Optional
 
-SECRET_KEY  = os.getenv("SECRET_KEY", "change_me_in_production_32chars!!")
+import bcrypt
+from jose import JWTError, jwt
+from fastapi import Cookie, HTTPException
+
+SECRET_KEY  = os.getenv("SECRET_KEY", "verrat-secret-change-me-in-production")
 ALGORITHM   = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 1440  # 24h
+EXPIRE_HOURS = 24
 
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+# ── بيانات المستخدمين ─────────────────────────────────────────────────────────────────
+# FIX: use bcrypt directly — passlib 1.7.4 is incompatible with bcrypt 5.x
+def _hash(password: str) -> bytes:
+    return bcrypt.hashpw(password.encode(), bcrypt.gensalt())
 
-# Default admin — hash of "verrat2024"
-ADMIN_HASH = pwd_context.hash("verrat2024")
+def _verify(password: str, hashed: bytes) -> bool:
+    try:
+        return bcrypt.checkpw(password.encode(), hashed)
+    except Exception:
+        return False
 
 USERS = {
-    "admin":    {"hash": ADMIN_HASH, "role": "admin"},
-    "operator": {"hash": pwd_context.hash("op2024"),  "role": "operator"},
-    "viewer":   {"hash": pwd_context.hash("view2024"),"role": "viewer"},
+    "admin":    {"hash": _hash("verrat2024"), "role": "admin"},
+    "operator": {"hash": _hash("op2024"),     "role": "operator"},
+    "viewer":   {"hash": _hash("view2024"),   "role": "viewer"},
 }
 
-
-def verify_password(plain: str, hashed: str) -> bool:
-    return pwd_context.verify(plain, hashed)
-
-
-def create_access_token(data: dict) -> str:
-    to_encode = data.copy()
-    expire = datetime.datetime.utcnow() + datetime.timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
-    to_encode["exp"] = expire
-    return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+# ── JWT ─────────────────────────────────────────────────────────────────────────────
+def create_token(username: str, role: str) -> str:
+    expire = datetime.datetime.utcnow() + datetime.timedelta(hours=EXPIRE_HOURS)
+    return jwt.encode(
+        {"sub": username, "role": role, "exp": expire},
+        SECRET_KEY, algorithm=ALGORITHM
+    )
 
 
 def decode_token(token: str) -> Optional[dict]:
@@ -44,12 +47,12 @@ def login_user(username: str, password: str) -> Optional[str]:
     user = USERS.get(username)
     if not user:
         return None
-    if not verify_password(password, user["hash"]):
+    if not _verify(password, user["hash"]):
         return None
-    return create_access_token({"sub": username, "role": user["role"]})
+    return create_token(username, user["role"])
 
 
-def require_auth(token: Optional[str] = Cookie(default=None, alias="token")):
+def require_auth(token: Optional[str] = Cookie(default=None)) -> dict:
     if not token:
         raise HTTPException(status_code=302, headers={"Location": "/login"})
     payload = decode_token(token)
@@ -58,7 +61,8 @@ def require_auth(token: Optional[str] = Cookie(default=None, alias="token")):
     return payload
 
 
-def require_admin(user=Depends(require_auth)):
-    if user.get("role") != "admin":
-        raise HTTPException(status_code=403, detail="Admin only")
-    return user
+def require_admin(token: Optional[str] = Cookie(default=None)) -> dict:
+    payload = require_auth(token)
+    if payload.get("role") not in ("admin",):
+        raise HTTPException(status_code=403, detail="غير مصرح")
+    return payload
